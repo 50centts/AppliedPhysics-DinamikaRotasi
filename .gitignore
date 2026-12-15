@@ -1,0 +1,23 @@
+# Python & generated simulation CSVs
+__pycache__/
+*.py[cod]
+*.egg-info/
+output_simulasi/
+
+# LaTeX build artifacts (keep .tex and final .pdf)
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

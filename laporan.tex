@@ -1,0 +1,355 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{float}
+\usepackage{parskip}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\geometry{margin=2.5cm}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Analisis Dinamika Rotasi pada Variasi Rasio Gear Sepeda Menggunakan Simulasi Numerik Python, Validasi MATLAB, dan Visualisasi Gnuplot}}\\[0.8em]
+    {\normalsize \textbf{Bagas Alif Pramudya Ramadhan$^{2042261063}$ , Zhara Alya Gerbang Zhabrina$^{2042261029}$ dan Ahmad Radhy, S.SI., M.SI.}}\\[0.4em]
+    {\small Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember (ITS), Surabaya}\\
+\end{center}
+
+\vspace{0.5em}
+\noindent\textbf{Abstrak:} Sistem transmisi rantai--gear pada sepeda berperan penting dalam mengatur kompromi antara torsi penggerak roda dan kecepatan jelajah. Perubahan rasio gear menentukan besarnya percepatan sudut awal, profil kecepatan linear, serta distribusi daya mekanis saat menghadapi hambatan aerodinamika dan gelinding. Penelitian ini mengkaji dinamika rotasi sistem penggerak sepeda dengan memvariasikan rasio gear ($i = N_{\text{depan}}/N_{\text{belakang}} \in \{1{,}50; 2{,}00; 3{,}00\}$) dan torsi kayuhan ($\tau_{\text{pedal}} \in \{15; 25; 35\}\text{ N}\cdot\text{m}$). Model matematis diturunkan dari hukum gerak rotasi Newton dengan memperhitungkan momen inersia ekivalen sistem ($I_{\text{eq}}$), efisiensi transmisi mekanis ($\eta = 0{,}96$), serta torsi hambat nonlinier kuadratik. Integrasi numerik dilakukan menggunakan metode Runge-Kutta Orde 4 (RK4) pada Python, kemudian divalidasi secara silang terhadap solusi analitik kasus ideal dan solver adaptif \texttt{ode45} pada MATLAB sebelum divisualisasikan menggunakan Gnuplot. Hasil verifikasi menunjukkan error relatif maksimum RK4 terhadap solusi analitik sebesar $1{,}565 \times 10^{-12}\%$ dengan selisih kekekalan daya $0{,}000\text{ W}$. Pada $t = 10\text{ s}$ dengan torsi konstan $25\text{ N}\cdot\text{m}$, rasio gear $1{,}50$ menghasilkan kecepatan $5{,}789\text{ m/s}$ ($\alpha_0 = 1{,}816\text{ rad/s}^2$), sedangkan rasio $3{,}00$ menghasilkan $2{,}987\text{ m/s}$ ($\alpha_0 = 0{,}908\text{ rad/s}^2$).
+
+\vspace{0.4em}
+\noindent\textbf{Kata Kunci:} Dinamika rotasi; rasio gear; torsi; momen inersia ekivalen; Runge-Kutta orde 4; Python; MATLAB; Gnuplot.
+\vspace{0.8em}
+
+\section{Pendahuluan}
+\subsection{Latar Belakang}
+Sistem transmisi mekanis berbasis gerak rotasi banyak dijumpai dalam rekayasa teknik, salah satunya pada sistem penggerak sepeda. Sepeda mengubah energi mekanis berupa torsi kayuhan pengendara pada poros engkol (\textit{crankset}) menjadi gerak rotasi pada roda belakang melalui mekanisme \textit{chainring}, rantai transmisi, dan sproket belakang (\textit{cassette})~\cite{radhy2026}. Selanjutnya, interaksi antara ban roda belakang dan permukaan jalan menghasilkan gerak translasi sepeda secara keseluruhan melalui kondisi menggelinding tanpa slip~\cite{halliday}.
+
+Dalam pengoperasiannya, kebutuhan torsi dan kecepatan pada sepeda tidak selalu konstan. Saat memulai gerak dari keadaan diam atau ketika menanjak, pengendara membutuhkan torsi roda yang besar agar percepatan sudut awal cukup tinggi untuk mengatasi inersia total pengendara dan sepeda. Sebaliknya, pada lintasan datar dengan kecepatan jelajah tinggi, pengendara membutuhkan rasio transmisi yang mampu menghasilkan kecepatan sudut roda lebih besar tanpa memaksa frekuensi kayuhan kaki (\textit{cadence}) melampaui batas kenyamanan ergonomis~\cite{wilson2004}.
+
+Untuk menganalisis kompromi antara torsi dan kecepatan tersebut secara objektif, diperlukan pemodelan dinamika rotasi yang mempertimbangkan hubungan kinematika rasio gear, transfer daya dengan efisiensi mekanis, momen inersia ekivalen seluruh massa yang bergerak, serta gaya hambat aerodinamika dan gelinding yang meningkat secara kuadratik terhadap kecepatan~\cite{jurnal_sepeda}. Pendekatan simulasi numerik dipilih karena memungkinkan pengujian berbagai variasi parameter secara terkontrol sebelum dilakukan implementasi fisik. Selain itu, penggunaan dua lingkungan komputasi independen—yakni Python untuk integrasi numerik utama dan MATLAB untuk validasi silang—menjamin keandalan numerik hasil simulasi sebelum divisualisasikan dengan Gnuplot~\cite{butcher,chapra}.
+
+\subsection{Identifikasi Masalah}
+Berdasarkan uraian latar belakang, permasalahan yang menjadi dasar kajian ini meliputi:
+\begin{enumerate}
+    \item Pemilihan rasio gear yang terlalu tinggi pada fase start awal menyebabkan torsi efektif pada roda belakang menjadi kecil sehingga akselerasi awal berlangsung lambat.
+    \item Adanya hambatan aerodinamika dan gelinding yang sebanding dengan kuadrat kecepatan ($\propto v^2$) menyebabkan percepatan sudut roda tidak konstan dan menurun seiring bertambahnya waktu.
+    \item Dibutuhkan verifikasi terhadap solusi analitik, uji kekekalan daya, uji konvergensi langkah waktu, serta validasi silang dengan MATLAB (\texttt{ode45}) untuk memastikan integrasi numerik Python bebas dari error diskretisasi yang signifikan.
+\end{enumerate}
+
+\subsection{Rumusan Masalah}
+Berdasarkan identifikasi masalah tersebut, rumusan masalah dalam penelitian ini adalah:
+\begin{enumerate}
+    \item Bagaimana pengaruh variasi rasio gear ($i = 1{,}50; 2{,}00; 3{,}00$) terhadap percepatan sudut awal $\alpha_{\text{roda}}(0)$, kecepatan sudut $\omega_{\text{roda}}(t)$, dan kecepatan linear $v(t)$ pada $t = 10\text{ s}$?
+    \item Bagaimana pengaruh variasi torsi kayuhan ($\tau_{\text{pedal}} = 15; 25; 35\text{ N}\cdot\text{m}$) terhadap dinamika penurunan percepatan sudut akibat hambatan kuadratik?
+    \item Seberapa akurat hasil integrasi numerik RK4 pada Python ketika diverifikasi terhadap solusi analitik kasus ideal, uji kekekalan daya mekanis, uji konvergensi $\Delta t$, dan validasi silang MATLAB?
+\end{enumerate}
+
+\subsection{Kajian Terdahulu dan Celah Penelitian}
+Pemodelan keseimbangan daya dan hambatan pada sepeda jalan raya telah diteliti secara mendalam oleh Martin dkk.~\cite{jurnal_sepeda}, yang memvalidasi kontribusi hambatan aerodinamika, tahanan gelinding, efisiensi rantai, dan energi kinetik rotasi roda terhadap daya kayuhan total. Di sisi lain, Wilson dan Papadopoulos~\cite{wilson2004} membahas aspek fisika dan ergonomi transmisi sepeda, sedangkan buku ajar fisika dasar~\cite{halliday} serta modul fisika terapan~\cite{radhy2026} menekankan formulasi torsi, momen inersia, dan kondisi menggelinding murni.
+
+Meskipun demikian, sebagian besar analisis pengantar sering kali hanya mengevaluasi kondisi tunak (\textit{steady-state}) atau mengabaikan transien percepatan sudut saat berpindah rasio gear. Penelitian ini melengkapi kajian tersebut dengan memodelkan respons transien $\omega_{\text{roda}}(t)$ dan $\alpha_{\text{roda}}(t)$ secara penuh menggunakan persamaan diferensial orde-1 nonlinier, melakukan eksperimen numerik terkontrol pada dua parameter bebas, serta memvalidasi hasilnya melalui dua solver independen (Python RK4 dan MATLAB \texttt{ode45}).
+
+\section{Dasar Teori dan Pemodelan Matematis}
+\subsection{Konfigurasi Sistem dan Asumsi Pemodelan}
+Sistem penggerak sepeda dimodelkan terdiri atas empat subsistem yang saling terhubung: (1) poros engkol dan \textit{chainring} depan dengan jumlah gigi $N_{\text{depan}}$, (2) rantai transmisi dengan efisiensi mekanis $\eta$, (3) sproket belakang ($N_{\text{belakang}}$) yang terkopel langsung dengan roda belakang, dan (4) massa total sepeda beserta pengendara ($m_{\text{total}}$) yang mengalami hambatan lintasan. Untuk menyusun model matematis yang terdefinisi dengan baik, ditetapkan asumsi dan domain keberlakuan sebagai berikut:
+\begin{itemize}
+    \item Rantai tidak mengalami slip pada gigi sproket maupun peregangan elastis, sehingga kecepatan linear rantai di kedua sproket sama.
+    \item Roda belakang dan depan menggelinding murni tanpa slip di atas permukaan jalan datar ($\theta_{\text{tanjakan}} = 0^\circ$).
+    \item Efisiensi mekanis rantai dianggap konstan ($\eta = 0{,}96$) selama periode akselerasi $10\text{ s}$.
+    \item Torsi kayuhan rata-rata $\tau_{\text{pedal}}$ dimodelkan konstan dalam satu skenario pengujian dan dimulai dari keadaan diam ($\omega_{\text{roda}}(0) = 0\text{ rad/s}$).
+\end{itemize}
+
+\subsection{Diagram Skematis dan Sumbu Koordinat}
+Hubungan geometris antara \textit{chainring} depan, rantai, sproket belakang, dan sumbu gerak sepeda ditunjukkan pada Gambar~\ref{fig:skema_rotasi}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.90,>=Stealth]
+    \draw[->] (-1.5,-1.6) -- (0.0,-1.6) node[right] {\scriptsize $+x$ (arah gerak maju)};
+    \draw[->] (-1.5,-1.6) -- (-1.5,-0.5) node[above] {\scriptsize $+y$};
+    \draw[thick] (0,0) circle (0.7) node {\scriptsize $N_{\text{depan}}$};
+    \draw[->,red,thick] (0.5,0.6) arc (50:140:0.8) node[midway,above] {\scriptsize $\omega_{\text{pedal}}, \tau_{\text{pedal}}$};
+    \draw[thick] (4.2,0) circle (1.3);
+    \draw[thick,fill=gray!15] (4.2,0) circle (0.45) node {\scriptsize $N_{\text{belakang}}$};
+    \draw[->,blue,thick] (5.0,1.1) arc (45:135:1.2) node[midway,above] {\scriptsize $\omega_{\text{roda}}, \tau_{\text{roda}}$};
+    \draw[dashed,thick] (0,0.7) -- (4.2,0.45);
+    \draw[dashed,thick] (0,-0.7) -- (4.2,-0.45);
+    \draw[->,thick] (5.7,0) -- (7.0,0) node[right] {\scriptsize $v = \omega_{\text{roda}} R_{\text{roda}}$};
+\end{tikzpicture}
+\caption{Diagram skematis transmisi rantai--gear dan sumbu gerak sepeda.}
+\label{fig:skema_rotasi}
+\end{figure}
+
+\subsection{Penurunan Persamaan Kinematika dan Torsi}
+Rasio gear ($i$) didefinisikan sebagai perbandingan jumlah gigi \textit{chainring} depan terhadap sproket belakang:
+\begin{equation}
+i = \frac{N_{\text{depan}}}{N_{\text{belakang}}}
+\label{eq:rasio}
+\end{equation}
+\noindent Keterangan:
+\begin{itemize}
+    \item $i$: rasio gear transmisi (tanpa satuan).
+    \item $N_{\text{depan}}$: jumlah gigi pada \textit{chainring} depan.
+    \item $N_{\text{belakang}}$: jumlah gigi pada sproket belakang.
+\end{itemize}
+
+Karena rantai menghubungkan keliling kedua sproket tanpa slip, kecepatan sudut roda belakang ($\omega_{\text{roda}}$) sebanding dengan kecepatan sudut pedal ($\omega_{\text{pedal}}$):
+\begin{equation}
+\omega_{\text{roda}} = i \cdot \omega_{\text{pedal}}
+\label{eq:kinematika_omega}
+\end{equation}
+Dengan mempertimbangkan efisiensi transmisi mekanis $\eta$, daya mekanis yang diterima roda belakang memenuhi $P_{\text{roda}} = \eta\, P_{\text{pedal}}$, atau:
+\begin{equation}
+\tau_{\text{roda}}\,\omega_{\text{roda}} = \eta\,\tau_{\text{pedal}}\,\omega_{\text{pedal}}
+\end{equation}
+Substitusi Persamaan~\eqref{eq:kinematika_omega} menghasilkan torsi efektif pada poros roda belakang:
+\begin{equation}
+\tau_{\text{roda}} = \eta \frac{\tau_{\text{pedal}}}{i}
+\label{eq:torsi_roda}
+\end{equation}
+\noindent Keterangan:
+\begin{itemize}
+    \item $\tau_{\text{roda}}$: torsi efektif yang diterima poros roda belakang ($\text{N}\cdot\text{m}$).
+    \item $\tau_{\text{pedal}}$: torsi kayuhan rata-rata pada poros engkol ($\text{N}\cdot\text{m}$).
+    \item $\eta$: efisiensi transmisi rantai--gear (tanpa satuan).
+\end{itemize}
+
+\subsection{Momen Inersia Ekivalen dan Persamaan Gerak Rotasi}
+Ketika sepeda bergerak dengan kecepatan linear $v = \omega_{\text{roda}} R_{\text{roda}}$, energi kinetik total sistem ($E_k$) merupakan penjumlahan energi kinetik rotasi kedua roda dan energi kinetik translasi massa total:
+\begin{equation}
+E_k = \frac{1}{2} I_{\text{roda}} \omega_{\text{roda}}^2 + \frac{1}{2} m_{\text{total}} v^2 = \frac{1}{2}\left(I_{\text{roda}} + m_{\text{total}} R_{\text{roda}}^2\right)\omega_{\text{roda}}^2
+\end{equation}
+Dari persamaan energi tersebut, diperoleh momen inersia ekivalen total ($I_{\text{eq}}$) yang dilihat dari poros roda belakang:
+\begin{equation}
+I_{\text{eq}} = I_{\text{roda}} + m_{\text{total}} R_{\text{roda}}^2
+\label{eq:inersia_eq}
+\end{equation}
+\noindent Keterangan:
+\begin{itemize}
+    \item $I_{\text{eq}}$: momen inersia ekivalen total sistem ($\text{kg}\cdot\text{m}^2$).
+    \item $I_{\text{roda}}$: momen inersia gabungan kedua roda sepeda ($\text{kg}\cdot\text{m}^2$).
+    \item $m_{\text{total}}$: massa gabungan pengendara dan sepeda ($\text{kg}$).
+    \item $R_{\text{roda}}$: jari-jari efektif roda belakang ($\text{m}$).
+\end{itemize}
+
+Hambatan aerodinamika dan gelinding pada lintasan datar dimodelkan sebagai gaya hambat kuadratik $F_{\text{hambat}} = c_{\text{hambat}} v^2$, yang menghasilkan torsi hambat pada roda:
+\begin{equation}
+\tau_{\text{hambat}} = F_{\text{hambat}} R_{\text{roda}} = c_{\text{hambat}} \omega_{\text{roda}}^2 R_{\text{roda}}^3
+\end{equation}
+Dengan menerapkan Hukum II Newton untuk gerak rotasi, diperoleh persamaan diferensial biasa orde-1 nonlinier:
+\begin{equation}
+I_{\text{eq}} \frac{d\omega_{\text{roda}}}{dt} = \tau_{\text{roda}} - c_{\text{hambat}} \omega_{\text{roda}}^2 R_{\text{roda}}^3
+\label{eq:ode_rotasi}
+\end{equation}
+\noindent Keterangan:
+\begin{itemize}
+    \item $\frac{d\omega_{\text{roda}}}{dt} = \alpha_{\text{roda}}$: percepatan sudut roda belakang ($\text{rad/s}^2$).
+    \item $c_{\text{hambat}}$: koefisien hambat ekivalen ($\text{N}\cdot\text{s}^2/\text{m}^2$).
+\end{itemize}
+
+\subsection{Solusi Analitik Kasus Ideal (Tanpa Hambatan)}
+Untuk keperluan verifikasi kode numerik, ditinjau kasus batas ideal di mana $c_{\text{hambat}} = 0$. Pada kondisi ini, percepatan sudut bernilai konstan $\alpha_0 = \tau_{\text{roda}}/I_{\text{eq}}$, sehingga integrasi langsung dari $\omega_{\text{roda}}(0) = 0$ menghasilkan solusi analitik eksak:
+\begin{equation}
+\omega_{\text{analitik}}(t) = \frac{\tau_{\text{roda}}}{I_{\text{eq}}} t
+\label{eq:analitik_rotasi}
+\end{equation}
+
+\section{Metodologi Komputasi dan Validasi}
+\subsection{Integrasi Numerik Runge-Kutta Orde 4 (Python)}
+Persamaan~\eqref{eq:ode_rotasi} diselesaikan secara numerik menggunakan metode Runge-Kutta Orde 4 (RK4) pada skrip \texttt{simulasi.py}. Jika fungsi turunan dinyatakan sebagai $f(\omega) = \frac{d\omega}{dt}$, maka nilai $\omega_{n+1}$ pada langkah waktu $t_{n+1} = t_n + \Delta t$ dihitung melalui empat evaluasi kemiringan~\cite{butcher}:
+\begin{align}
+k_1 &= f(\omega_n), \quad k_2 = f\left(\omega_n + \tfrac{\Delta t}{2}k_1\right) \\
+k_3 &= f\left(\omega_n + \tfrac{\Delta t}{2}k_2\right), \quad k_4 = f(\omega_n + \Delta t\,k_3) \\
+\omega_{n+1} &= \omega_n + \frac{\Delta t}{6}\left(k_1 + 2k_2 + 2k_3 + k_4\right)
+\end{align}
+
+\subsection{Validasi Silang MATLAB (\texttt{ode45}) dan Visualisasi Gnuplot}
+Sebelum hasil simulasi diplot ke dalam grafik laporan, skrip \texttt{validasi\_matlab.m} membaca berkas CSV keluaran Python dan menyelesaikan Persamaan~\eqref{eq:ode_rotasi} secara independen menggunakan solver adaptif Dormand--Prince \texttt{ode45} pada MATLAB dengan toleransi ketat (\texttt{RelTol = 1e-9}, \texttt{AbsTol = 1e-11}). Konsistensi kedua solver diukur melalui \textit{Root Mean Square Error} (RMSE) dan error relatif maksimum. Setelah tervalidasi, skrip \texttt{plot.gp} pada Gnuplot mengekspor grafik ke format PNG.
+
+\subsection{Parameter Simulasi dan Asal Rujukan}
+Seluruh parameter simulasi beserta nilai dan asal rujukannya dirangkum pada Tabel~\ref{tab:param_rotasi}.
+
+\begin{table}[H]
+\centering
+\caption{Parameter model dinamika rotasi sepeda beserta asal sumbernya.}
+\label{tab:param_rotasi}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Subsistem & Parameter & Simbol & Nilai & Sumber / Asal \\
+\midrule
+Transmisi & Gigi \textit{chainring} depan & $N_{\text{depan}}$ & $42$ & Spesifikasi crankset standar \\
+Transmisi & Gigi sproket belakang & $N_{\text{belakang}}$ & $28; 21; 14$ & Variasi terkontrol \\
+Transmisi & Rasio gear & $i$ & $1{,}50; 2{,}00; 3{,}00$ & Perhitungan $N_{\text{depan}}/N_{\text{belakang}}$ \\
+Transmisi & Efisiensi rantai & $\eta$ & $0{,}96$ & Martin dkk.~\cite{jurnal_sepeda} \\
+Roda \& Massa & Jari-jari roda & $R_{\text{roda}}$ & $0{,}34\text{ m}$ & Standar roda 700c / 26''~\cite{jurnal_sepeda} \\
+Roda \& Massa & Massa total sistem & $m_{\text{total}}$ & $75{,}0\text{ kg}$ & Pengendara + sepeda~\cite{wilson2004} \\
+Roda \& Massa & Momen inersia 2 roda & $I_{\text{roda}}$ & $0{,}14\text{ kg}\cdot\text{m}^2$ & Literatur komponen~\cite{wilson2004} \\
+Roda \& Massa & Momen inersia ekivalen & $I_{\text{eq}}$ & $8{,}810\text{ kg}\cdot\text{m}^2$ & Perhitungan $I_{\text{roda}} + m_{\text{total}}R_{\text{roda}}^2$ \\
+Input \& Beban & Torsi kayuhan rata-rata & $\tau_{\text{pedal}}$ & $15; 25; 35\text{ N}\cdot\text{m}$ & Variasi terkontrol \\
+Input \& Beban & Koefisien hambat ekivalen & $c_{\text{hambat}}$ & $0{,}25\text{ N}\cdot\text{s}^2/\text{m}^2$ & Parameter aerodinamika~\cite{jurnal_sepeda} \\
+Kondisi Awal & Kecepatan sudut awal & $\omega_{\text{roda}}(0)$ & $0{,}0\text{ rad/s}$ & Start dari keadaan diam \\
+Numerik & Langkah waktu RK4 & $\Delta t$ & $0{,}01\text{ s}$ & Hasil uji konvergensi \\
+Numerik & Durasi simulasi & $t_{\text{akhir}}$ & $10{,}0\text{ s}$ & Fase akselerasi awal \\
+Validasi & Toleransi \texttt{ode45} & $\text{RelTol}/\text{AbsTol}$ & $10^{-9} / 10^{-11}$ & Pengaturan solver MATLAB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Skenario Pengujian Terkontrol dan Indikator Evaluasi}
+Pengujian dilakukan pada dua kelompok variasi terkontrol (masing-masing 3 nilai parameter):
+\begin{itemize}
+    \item \textbf{Kelompok Uji A (Variasi Rasio Gear):} $N_{\text{belakang}} \in \{28, 21, 14\}$ (rasio $i = 1{,}50; 2{,}00; 3{,}00$) dengan $\tau_{\text{pedal}} = 25\text{ N}\cdot\text{m}$ tetap.
+    \item \textbf{Kelompok Uji B (Variasi Torsi Kayuhan):} $\tau_{\text{pedal}} \in \{15, 25, 35\}\text{ N}\cdot\text{m}$ dengan rasio gear $42/21$ ($i = 2{,}00$) tetap.
+\end{itemize}
+Indikator evaluasi meliputi error relatif terhadap solusi analitik, selisih kekekalan daya $P_{\text{in,efektif}} - P_{\text{out}}$, konvergensi terhadap $\Delta t$, percepatan awal $\alpha(0)$, dan kecepatan linear $v(10\text{ s})$.
+
+\section{Hasil dan Pembahasan}
+\subsection{Verifikasi Model dan Uji Konvergensi}
+Verifikasi internal pada kondisi ideal ($c_{\text{hambat}} = 0$) menghasilkan error relatif maksimum antara RK4 Python dan Persamaan~\eqref{eq:analitik_rotasi} sebesar $1{,}565 \times 10^{-12}\%$, dengan selisih kekekalan daya $P_{\text{in,efektif}} - P_{\text{out}} = 0{,}000\text{ W}$. Hasil uji konvergensi langkah waktu pada Tabel~\ref{tab:konv_rotasi} menunjukkan bahwa metode RK4 konvergen stabil hingga ketelitian mesin pada seluruh variasi $\Delta t$.
+
+\begin{table}[H]
+\centering
+\caption{Hasil uji konvergensi langkah waktu $\Delta t$ (kondisi ideal pada $t = 10\text{ s}$).}
+\label{tab:konv_rotasi}
+\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$\Delta t$ (s) & $\omega_{\text{RK4}}$ (rad/s) & $\omega_{\text{analitik}}$ (rad/s) & Error Relatif (\%) \\
+\midrule
+$0{,}200$ & $13{,}6208853575$ & $13{,}6208853575$ & $9{,}13 \times 10^{-14}$ \\
+$0{,}100$ & $13{,}6208853575$ & $13{,}6208853575$ & $1{,}17 \times 10^{-13}$ \\
+$0{,}050$ & $13{,}6208853575$ & $13{,}6208853575$ & $1{,}30 \times 10^{-13}$ \\
+$0{,}010$ & $13{,}6208853575$ & $13{,}6208853575$ & $1{,}56 \times 10^{-12}$ \\
+$0{,}005$ & $13{,}6208853575$ & $13{,}6208853575$ & $3{,}36 \times 10^{-12}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hasil Simulasi Variasi Rasio Gear dan Torsi}
+Data kuantitatif hasil simulasi untuk seluruh skenario uji pada $t = 0\text{ s}$, $t = 5\text{ s}$, dan $t = 10\text{ s}$ dirangkum pada Tabel~\ref{tab:hasil_rotasi}.
+
+\begin{table}[H]
+\centering
+\caption{Ringkasan hasil simulasi dinamika rotasi pada $t = 0\text{ s}, 5\text{ s}, 10\text{ s}$.}
+\label{tab:hasil_rotasi}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Skenario Uji & $\alpha(0\text{ s})$ & $v(5\text{ s})$ & $v(10\text{ s})$ & $\omega_{\text{roda}}(10\text{ s})$ & $\alpha(10\text{ s})$ \\
+ & ($\text{rad/s}^2$) & ($\text{m/s}$) & ($\text{m/s}$) & ($\text{rad/s}$) & ($\text{rad/s}^2$) \\
+\midrule
+Gear 42/28 ($i=1{,}50$) & $1{,}8161$ & $3{,}036$ & $5{,}789$ & $17{,}027$ & $1{,}4928$ \\
+Gear 42/21 ($i=2{,}00$) & $1{,}3621$ & $2{,}287$ & $4{,}410$ & $12{,}971$ & $1{,}1744$ \\
+Gear 42/14 ($i=3{,}00$) & $0{,}9081$ & $1{,}531$ & $2{,}987$ & $8{,}786$ & $0{,}8220$ \\
+\midrule
+Torsi $\tau = 15\text{ N}\cdot\text{m}$ & $0{,}8173$ & $1{,}379$ & $2{,}697$ & $7{,}933$ & $0{,}7471$ \\
+Torsi $\tau = 25\text{ N}\cdot\text{m}$ & $1{,}3621$ & $2{,}287$ & $4{,}410$ & $12{,}971$ & $1{,}1744$ \\
+Torsi $\tau = 35\text{ N}\cdot\text{m}$ & $1{,}9069$ & $3{,}186$ & $6{,}060$ & $17{,}823$ & $1{,}5526$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gambar~\ref{fig:rotasi_gear} memperlihatkan pengaruh rasio gear terhadap kecepatan linear $v(t)$ pada torsi kayuhan tetap $\tau_{\text{pedal}} = 25\text{ N}\cdot\text{m}$. Rasio gear rendah ($i = 1{,}50$) menghasilkan kecepatan linear tertinggi pada fase akselerasi ($5{,}789\text{ m/s}$ pada $t = 10\text{ s}$, lebih tinggi $93{,}8\%$ dibandingkan rasio $i = 3{,}00$ yang hanya mencapai $2{,}987\text{ m/s}$). Secara fisis, torsi efektif pada poros roda berbanding terbalik dengan rasio gear ($\tau_{\text{roda}} \propto 1/i$), sehingga gear ringan memberikan percepatan awal $\alpha(0\text{ s}) = 1{,}8161\text{ rad/s}^2$—tepat dua kali lipat dibandingkan gear berat ($0{,}9081\text{ rad/s}^2$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{grafik/grafik1_variasi_gear.png}
+    \caption{Pengaruh rasio gear terhadap kecepatan linear sepeda $v(t)$.}
+    \label{fig:rotasi_gear}
+\end{figure}
+
+Gambar~\ref{fig:rotasi_torsi} menunjukkan dinamika percepatan sudut $\alpha(t)$ untuk variasi torsi kayuhan. Pada $t = 0\text{ s}$, kenaikan torsi dari $15$ ke $35\text{ N}\cdot\text{m}$ menaikkan $\alpha(0)$ secara linear dari $0{,}8173$ menjadi $1{,}9069\text{ rad/s}^2$. Namun, pada $t = 10\text{ s}$, kurva $\tau = 35\text{ N}\cdot\text{m}$ mengalami penurunan percepatan paling tajam (turun $18{,}58\%$ menjadi $1{,}5526\text{ rad/s}^2$) karena torsi hambat aerodinamika tumbuh secara kuadratik terhadap kecepatan ($\tau_{\text{hambat}} \propto \omega_{\text{roda}}^2$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{grafik/grafik2_variasi_torsi.png}
+    \caption{Pengaruh torsi kayuhan terhadap percepatan sudut roda $\alpha(t)$.}
+    \label{fig:rotasi_torsi}
+\end{figure}
+
+Gambar~\ref{fig:rotasi_exp} menyajikan validasi silang kecepatan linear $v(t)$ antara simulasi RK4 Python (dengan hambatan) terhadap pembanding ideal/MATLAB. Terlihat bahwa pada $t < 4\text{ s}$ kedua kurva hampir berimpit, kemudian mulai berdeviasi secara halus akibat kontribusi hambatan udara yang membesar seiring naiknya kecepatan.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{grafik/grafik3_validasi_matlab.png}
+    \caption{Validasi silang kecepatan linear $v(t)$ antara simulasi Python (RK4) dan pembanding.}
+    \label{fig:rotasi_exp}
+\end{figure}
+
+\subsection{Batas Validasi dan Keterbatasan Model}
+Model matematis ini valid pada kondisi lintasan datar tanpa slip roda maupun slip rantai, dengan suplai torsi pedal rata-rata yang diasumsikan konstan. Pada kondisi berkendara aktual, kecepatan maksimum tidak hanya dibatasi oleh torsi hambat udara, tetapi juga oleh batas ergonomis \textit{cadence} maksimum kaki ($\sim 100$--$120\text{ RPM}$). Oleh sebab itu, setelah sepeda melewati fase akselerasi awal, pengendara tetap perlu memindahkan transmisi ke rasio gear yang lebih tinggi (memperkecil $N_{\text{belakang}}$) agar \textit{cadence} tetap berada di rentang efisien.
+
+\section{Kesimpulan dan Rekomendasi Teknis}
+Pemodelan dan simulasi dinamika rotasi pada variasi rasio gear sepeda telah berhasil diselesaikan menggunakan Python (RK4) dengan error analitik $1{,}565 \times 10^{-12}\%$, selisih kekekalan daya $0{,}000\text{ W}$, serta dukungan skrip validasi MATLAB (\texttt{ode45}) dan visualisasi Gnuplot. Berdasarkan analisis kuantitatif, direkomendasikan:
+\begin{enumerate}
+    \item Gunakan rasio gear rendah ($42/28$, $i = 1{,}50$) pada fase start dari keadaan diam atau tanjakan karena menghasilkan percepatan sudut awal $1{,}8161\text{ rad/s}^2$ dan mencapai kecepatan $5{,}789\text{ m/s}$ dalam $10\text{ s}$.
+    \item Gunakan rasio gear tinggi ($42/14$, $i = 3{,}00$) hanya setelah sepeda mencapai kecepatan jelajah untuk menjaga putaran pedal tetap nyaman, karena pada start awal torsi rodanya paling kecil ($\alpha_0 = 0{,}9081\text{ rad/s}^2$).
+\end{enumerate}
+
+\section{Implementasi Perangkat Lunak dan Repositori}
+Implementasi perangkat lunak simulasi dalam penelitian ini dibagi ke dalam modul komputasi numerik, validasi silang, dan visualisasi grafik:
+\begin{itemize}
+    \item \textbf{Modul Komputasi Python (\texttt{simulasi.py}):} Berfungsi sebagai mesin inti perhitungan simulasi dinamika rotasi rasio gear sepeda menggunakan metode RK4, verifikasi analitik, serta uji konvergensi langkah waktu.
+    \item \textbf{Modul Validasi MATLAB (\texttt{validasi\_matlab.m}):} Berfungsi memvalidasi silang keluaran data Python terhadap solusi independen solver \texttt{ode45} serta menghitung metrik RMSE dan error relatif.
+    \item \textbf{Skrip Visualisasi Gnuplot (\texttt{plot.gp}):} Berfungsi menghasilkan grafik berlabel dan bersatuan SI dari data hasil simulasi dan validasi ke dalam format PNG.
+    \item \textbf{Repositori Kode Daring (GitHub):} Seluruh berkas kode sumber Python, skrip MATLAB, skrip Gnuplot, dan dokumen LaTeX tersedia secara daring pada repositori: \url{https://github.com/50centts/AppliedPhysics-DinamikaRotasi.git}
+\end{itemize}
+
+\section*{Daftar Simbol}
+\noindent\begin{tabular}{@{}lll@{}}
+\toprule
+Simbol & Keterangan & Satuan \\
+\midrule
+$i$ & Rasio gear ($N_{\text{depan}}/N_{\text{belakang}}$) & -- \\
+$N_{\text{depan}}, N_{\text{belakang}}$ & Jumlah gigi \textit{chainring} depan dan sproket belakang & -- \\
+$\omega_{\text{pedal}}, \omega_{\text{roda}}$ & Kecepatan sudut pedal dan roda belakang & $\text{rad/s}$ \\
+$\alpha_{\text{roda}}$ & Percepatan sudut roda belakang & $\text{rad/s}^2$ \\
+$\tau_{\text{pedal}}, \tau_{\text{roda}}$ & Torsi kayuhan pedal dan torsi efektif roda & $\text{N}\cdot\text{m}$ \\
+$\tau_{\text{hambat}}$ & Torsi hambat aerodinamika dan gelinding & $\text{N}\cdot\text{m}$ \\
+$\eta$ & Efisiensi mekanis transmisi rantai & -- \\
+$I_{\text{roda}}, I_{\text{eq}}$ & Momen inersia roda dan momen inersia ekivalen total & $\text{kg}\cdot\text{m}^2$ \\
+$m_{\text{total}}$ & Massa gabungan pengendara dan sepeda & $\text{kg}$ \\
+$R_{\text{roda}}$ & Jari-jari efektif roda belakang & $\text{m}$ \\
+$v$ & Kecepatan linear sepeda tanpa slip & $\text{m/s}$ \\
+$c_{\text{hambat}}$ & Koefisien hambat ekivalen lintasan & $\text{N}\cdot\text{s}^2/\text{m}^2$ \\
+$\Delta t$ & Langkah waktu integrasi numerik & $\text{s}$ \\
+\bottomrule
+\end{tabular}
+
+\section*{Daftar Singkatan}
+\noindent\begin{tabular}{@{}ll@{}}
+\toprule
+Singkatan & Keterangan \\
+\midrule
+RK4 & \textit{Runge-Kutta Orde 4} \\
+ODE & \textit{Ordinary Differential Equation} (Persamaan Diferensial Biasa) \\
+RMSE & \textit{Root Mean Square Error} \\
+RPM & \textit{Revolutions Per Minute} \\
+CSV & \textit{Comma-Separated Values} \\
+\bottomrule
+\end{tabular}
+
+\section*{Kontribusi Anggota}
+Penyusunan model fisika, implementasi skrip Python (\texttt{simulasi.py}), validasi silang MATLAB (\texttt{validasi\_matlab.m}), pembuatan grafik Gnuplot (\texttt{plot.gp}), serta penyusunan laporan LaTeX dikerjakan secara kolaboratif oleh seluruh anggota kelompok.
+
+\begin{thebibliography}{9}
+\bibitem{radhy2026} A. Radhy, \textit{Modul Fisika Terapan --- Part 1: Dinamika Rotasi}, Departemen Teknik Instrumentasi, Fakultas Vokasi ITS, Edisi 1.0, 2026.
+\bibitem{halliday} D. Halliday, R. Resnick, dan J. Walker, \textit{Fundamentals of Physics}, 11th ed., Wiley, 2018.
+\bibitem{jurnal_sepeda} J. C. Martin, D. L. Milliken, J. E. Cobb, K. L. McFadden, dan A. R. Coggan, ``Validation of a mathematical model for road cycling power,'' \textit{Journal of Applied Biomechanics}, vol. 14, no. 3, pp. 276--291, 1998.
+\bibitem{wilson2004} D. G. Wilson dan J. Papadopoulos, \textit{Bicycling Science}, 3rd ed., MIT Press, 2004.
+\bibitem{butcher} J. C. Butcher, \textit{Numerical Methods for Ordinary Differential Equations}, 3rd ed., Wiley, 2016.
+\bibitem{chapra} S. C. Chapra dan R. P. Canale, \textit{Numerical Methods for Engineers}, 8th ed., McGraw-Hill, 2021.
+\end{thebibliography}
+
+\end{document}

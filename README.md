@@ -4,7 +4,7 @@ Proyek ini memodelkan dan mensimulasikan **dinamika rotasi sistem transmisi rant
 
 ---
 
-## Struktur Berkas
+## Struktur Repository
 
 ```text
 01_dinamika_rotasi_sepeda/
@@ -37,6 +37,10 @@ Variasi terkontrol diatur melalui `VARIASI_GEAR_BELAKANG = [28, 21, 14]` dan `VA
 ---
 
 ## Cara Menjalankan
+```powershell
+git clone https://github.com/50centts/AppliedPhysics-DinamikaRotasi.git
+cd AppliedPhysics-DinamikaRotasi
+```
 
 ```powershell
 # 1. Simulasi & verifikasi di Python (menghasilkan CSV di output_simulasi/)

@@ -1,6 +1,6 @@
 # Dinamika Rotasi — Analisis Rasio Gear pada Sepeda
 
-Proyek ini memodelkan dan mensimulasikan **dinamika rotasi sistem transmisi rantai--gear pada sepeda** untuk mengevaluasi kompromi antara torsi penggerak roda ($\tau_{\text{roda}}$), percepatan sudut ($\alpha_{\text{roda}}$), kecepatan sudut ($\omega_{\text{roda}}$), dan kecepatan linear ($v$) di bawah pengaruh hambatan aerodinamika dan gelinding kuadratik.
+Proyek ini memodelkan dan mensimulasikan **dinamika rotasi sistem transmisi rantai gear pada sepeda** untuk mengevaluasi kompromi antara torsi penggerak roda ($\tau_{\text{roda}}$), percepatan sudut ($\alpha_{\text{roda}}$), kecepatan sudut ($\omega_{\text{roda}}$), dan kecepatan linear ($v$) di bawah pengaruh hambatan aerodinamika dan gelinding kuadratik.
 
 ---
 
